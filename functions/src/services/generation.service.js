@@ -188,13 +188,19 @@ class GenerationService {
     }
 
     let amount = 0;
-    if (isCompletedStatus(taskData)) {
+    const completed = isCompletedStatus(taskData);
+    if (completed) {
       const actual = reportedCredits(taskData);
       amount = actual != null ? actual : pricing.getFallbackCredits(kind);
     }
 
+    // Parent user document: users/{sharedUserId}/tasks/{taskId}.
+    const userRef = taskRef.parent.parent;
+
     // Claim the settlement atomically so concurrent polls / the scheduled
-    // settler can never double-charge.
+    // settler can never double-charge. Completed tasks also bump the user's
+    // lifetime generation counter inside the same transaction, so the counter
+    // is incremented exactly once per generation and never for failed tasks.
     const claimed = await db.runTransaction(async (t) => {
       const fresh = await t.get(taskRef);
       if (!fresh.exists || fresh.data().settled) return false;
@@ -204,14 +210,20 @@ class GenerationService {
         status: isFailedStatus(taskData) ? 'failed' : 'completed',
         settledAt: FieldValue.serverTimestamp(),
       });
+      if (completed) {
+        t.set(
+          userRef,
+          { totalGenerations: FieldValue.increment(1) },
+          { merge: true }
+        );
+      }
       return true;
     });
     if (!claimed) return false;
 
     if (amount > 0) {
-      const userId = taskRef.parent.parent.id;
       await this.applyUsage(
-        userId,
+        userRef.id,
         amount,
         `${model || 'generation'} (actual creditsConsumed: ${amount})`
       );

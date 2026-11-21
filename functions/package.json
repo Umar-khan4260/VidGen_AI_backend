@@ -8,7 +8,8 @@
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "backfill:generations": "node src/scripts/backfill-total-generations.js"
   },
   "engines": {
     "node": "20"
