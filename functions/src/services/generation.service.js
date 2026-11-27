@@ -6,6 +6,36 @@ const modelPolicy = require('./model-policy.service');
 const KIE_BASE_URL = 'https://api.kie.ai';
 const KIE_DOWNLOAD_URL_PATH = '/api/v1/common/download-url';
 
+// ── Global profit margin (set from admin panel /models page) ───────────────
+// Cached for 5 minutes so we don't hit Firestore on every single settlement.
+let _globalMarginCache = { value: 0, fetchedAt: 0 };
+const MARGIN_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/** Reads globalMarginPercent from admin/config (set via admin /models page). */
+async function getGlobalMarginPercent() {
+  const now = Date.now();
+  if (now - _globalMarginCache.fetchedAt < MARGIN_CACHE_TTL_MS) {
+    return _globalMarginCache.value;
+  }
+  try {
+    const configDoc = await db.collection('admin').doc('config').get();
+    const data = configDoc.data() || {};
+    const margin = Number(data.globalMarginPercent);
+    _globalMarginCache.value = Number.isFinite(margin) ? margin : 0;
+    _globalMarginCache.fetchedAt = now;
+    return _globalMarginCache.value;
+  } catch (e) {
+    console.error('Failed to fetch global margin, defaulting to 0:', e.message);
+    return 0;
+  }
+}
+
+/** Applies admin profit margin: ceil(amount * (1 + margin/100)). */
+function applyMargin(amount, marginPercent) {
+  if (!amount || !marginPercent || marginPercent <= 0) return amount;
+  return Math.ceil(amount * (1 + marginPercent / 100));
+}
+
 const ALLOWED_ENDPOINTS = [
   '/api/v1/jobs/createTask',
   '/api/v1/gpt4o-image/generate',
@@ -193,6 +223,11 @@ class GenerationService {
       const actual = reportedCredits(taskData);
       amount = actual != null ? actual : pricing.getFallbackCredits(kind);
     }
+
+    // Apply admin global profit margin on top of KIE's creditsConsumed so
+    // the business margin is collected on every settled generation.
+    const marginPercent = await getGlobalMarginPercent();
+    amount = applyMargin(amount, marginPercent);
 
     // Parent user document: users/{sharedUserId}/tasks/{taskId}.
     const userRef = taskRef.parent.parent;
