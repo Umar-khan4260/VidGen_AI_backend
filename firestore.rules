@@ -37,6 +37,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Lab feed: admin-curated sample content read directly by the app.
+    // Admin writes go through the Firebase Admin SDK (bypasses these rules).
+    match /labItems/{itemId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     match /admin/{document} {
       // ── Fixed rule: Admins only, app clients should NOT be able to read this ──
       allow read, write: if false; 
