@@ -65,7 +65,7 @@ const VIDEO_MODELS = new Set([
   'sora-2-pro-image-to-video',
   'wan/2-6-text-to-video',
   'wan/2-2-a14b-text-to-video-turbo',
-  'wan/2-5b-text-to-video',
+  'wan/2-5-text-to-video',
   'wan/2-6-image-to-video',
   'wan/2-2-a14b-image-to-video-turbo',
   'wan/2-6-video-to-video',
