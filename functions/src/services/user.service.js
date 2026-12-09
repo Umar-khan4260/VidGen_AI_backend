@@ -121,7 +121,12 @@ class UserService {
     await db.runTransaction(async (t) => {
       const snap = await t.get(userRef);
       const current = snap.data()?.credits || 0;
-      const next = Math.max(0, current - amount);
+      // Round to 2 decimals so repeated fractional charges don't accumulate
+      // floating-point drift in the stored balance.
+      const next = Math.max(
+        0,
+        Math.round((current - amount) * 100) / 100
+      );
       t.update(userRef, {
         credits: next,
         lastActiveAt: FieldValue.serverTimestamp(),
@@ -129,7 +134,7 @@ class UserService {
     });
 
     await userRef.collection('transactions').doc().set({
-      amount: -amount,
+      amount: -Math.round(amount * 100) / 100,
       type: 'usage',
       model: model || 'chat',
       description: description || 'Usage',

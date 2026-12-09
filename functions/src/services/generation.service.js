@@ -30,10 +30,13 @@ async function getGlobalMarginPercent() {
   }
 }
 
-/** Applies admin profit margin: ceil(amount * (1 + margin/100)). */
+/** Applies admin profit margin, rounded to 2 decimal places so cheap models
+ * keep their real margin instead of being pushed up to a whole credit. */
 function applyMargin(amount, marginPercent) {
-  if (!amount || !marginPercent || marginPercent <= 0) return amount;
-  return Math.ceil(amount * (1 + marginPercent / 100));
+  if (!amount || amount <= 0) return 0;
+  const withMargin =
+    marginPercent > 0 ? amount * (1 + marginPercent / 100) : amount;
+  return Math.round(withMargin * 100) / 100;
 }
 
 const ALLOWED_ENDPOINTS = [
@@ -154,13 +157,15 @@ class GenerationService {
         );
       }
       t.update(userRef, {
-        credits: Math.max(0, current - amount),
+        // Round to 2 decimals so repeated fractional charges don't accumulate
+        // floating-point drift in the stored balance.
+        credits: Math.max(0, Math.round((current - amount) * 100) / 100),
         lastActiveAt: FieldValue.serverTimestamp(),
       });
     });
 
     await userRef.collection('transactions').doc().set({
-      amount: -amount,
+      amount: -Math.round(amount * 100) / 100,
       type: 'usage',
       description,
       createdAt: FieldValue.serverTimestamp(),
