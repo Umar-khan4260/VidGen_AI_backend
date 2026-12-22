@@ -70,9 +70,9 @@ async function getPlans() {
 // Get product ID from tier name (fallback for older plans without productId field)
 function getProductIdFromTier(tier) {
   const map = {
-    weekly: 'com.vidgen.subscription.weekly',
-    monthly: 'com.vidgen.subscription.monthly',
-    lifetime: 'com.vidgen.credits.pack.7500'
+    weekly: 'com.vidgen.aistudio.subscription.weekly',
+    monthly: 'com.vidgen.aistudio.subscription.monthly',
+    lifetime: 'com.vidgen.aistudio.credits.pack.7500'
   };
   return map[tier] || '';
 }

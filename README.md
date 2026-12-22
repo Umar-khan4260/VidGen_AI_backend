@@ -85,7 +85,7 @@ NODE_ENV=production
 APPLE_ISSUER_ID=your_issuer_id
 APPLE_KEY_ID=your_key_id
 APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
-APPLE_BUNDLE_ID=com.vidgen
+APPLE_BUNDLE_ID=com.vidgen.aistudio
 ALLOW_UNVERIFIED_PURCHASES=true
 ```
 
