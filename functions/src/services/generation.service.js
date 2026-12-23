@@ -322,12 +322,30 @@ class GenerationService {
   }
 
   /**
+   * Credits a user must have before a generation may start.
+   *
+   * Primary source is the admin-managed `modelPricing/{id}` document: the
+   * model's `kieCost` marked up with the GLOBAL margin (the same margin
+   * settleTask applies) — never the per-model `marginPercent` field. Falls
+   * back to the legacy kind floor only when the model has no usable pricing
+   * document (or the read fails).
+   */
+  async getRequiredCredits(model, kind) {
+    const kieCost = await pricing.getModelKieCost(model);
+    if (kieCost == null) return pricing.getFloor(kind);
+    const marginPercent = await getGlobalMarginPercent();
+    return applyMargin(kieCost, marginPercent);
+  }
+
+  /**
    * Create a generation task — pass-through billing:
-   *   1. Enforce a minimum-balance floor (image 40 / video 80 credits) so a
-   *      zero-balance user cannot launch tasks KIE charges us for.
+   *   1. Enforce a pre-generation balance check from the admin-managed
+   *      modelPricing price (kieCost + global margin), falling back to the
+   *      legacy kind floor (image 40 / video 80) only when the model has no
+   *      pricing document, so a user cannot launch tasks they cannot afford.
    *   2. Deduct NOTHING up front.
    *   3. When the task finishes, bill exactly the creditsConsumed KIE
-   *      reports (see settleTask). No per-model price list anywhere.
+   *      reports with the global margin (see settleTask).
    */
   async generateContent(userId, endpoint, payload, model) {
     this.validateEndpoint(endpoint);
@@ -343,15 +361,15 @@ class GenerationService {
     await modelPolicy.assertModelEnabled(model);
 
     const kind = pricing.getModelKind(model);
-    const floor = pricing.getFloor(kind);
 
     const userDoc = await this.getUser(userId);
     const userData = await this.checkUser(userDoc);
 
+    const requiredCredits = await this.getRequiredCredits(model, kind);
     const balance = Number(userData.credits) || 0;
-    if (balance < floor) {
+    if (balance < requiredCredits) {
       const err = new Error(
-        `Insufficient credits. You need at least ${floor} credits to start a ${kind} generation (you have ${balance}).`
+        `Insufficient credits. You need at least ${requiredCredits} credits for ${model} (you have ${balance}).`
       );
       err.code = 'resource-exhausted';
       throw err;

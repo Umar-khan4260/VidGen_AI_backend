@@ -1,25 +1,32 @@
 'use strict';
 
 /**
- * Billing policy for generation tasks — pass-through model.
+ * Billing policy for generation tasks — pass-through settlement + per-model
+ * pre-generation affordability check.
  *
- * There is NO per-model price list. Users are billed exactly what KIE
- * reports (`creditsConsumed` from recordInfo / callbacks) — the business
- * margin comes from the credit exchange rate (we sell fewer credits per
- * dollar than KIE does), not from a price map.
+ * Users are billed exactly what KIE reports (`creditsConsumed` from
+ * recordInfo / callbacks) plus the global margin from `admin/config` — the
+ * business margin comes from the credit exchange rate and global markup, not
+ * from a price map at settlement time.
  *
  * What this service provides:
  *  - `getModelKind(model)` — coarse image / video / music classification,
- *    used only for the pre-generation balance floor and the rare fallback
- *    deduction when KIE reports no `creditsConsumed`.
- *  - Floors: minimum balance required BEFORE a generation starts (KIE
- *    charges our account at task creation, so a zero-balance user must not
- *    be able to launch tasks).
+ *    used for the fallback floor and the rare fallback deduction when KIE
+ *    reports no `creditsConsumed`.
+ *  - `getModelKieCost(model)` — admin-managed platform cost (`kieCost`) from
+ *    `modelPricing/{sanitizedModelId}`, used for the pre-generation balance
+ *    check. The caller applies the global margin.
+ *  - Floors: fallback minimum balance required BEFORE a generation starts
+ *    when the model has no usable `modelPricing` document (or the read
+ *    fails). KIE charges our account at task creation, so a zero-balance
+ *    user must not be able to launch unpriced tasks.
  *  - Fallbacks: flat deduction when a terminal task reports no
  *    `creditsConsumed` (some dedicated endpoints don't return it).
  *
  * All values are env-tunable without a redeploy of logic.
  */
+
+const { db } = require('../config/firebase');
 
 const KIND_IMAGE = 'image';
 const KIND_VIDEO = 'video';
@@ -102,7 +109,7 @@ const MUSIC_MODELS = new Set([
   'V5_5',
 ]);
 
-/** Minimum balance required before a generation may start. */
+/** Fallback minimum balance when a model has no pricing document. */
 const FLOORS = {
   [KIND_IMAGE]: Number(process.env.IMAGE_FLOOR_CREDITS) || 40,
   [KIND_VIDEO]: Number(process.env.VIDEO_FLOOR_CREDITS) || 80,
@@ -128,6 +135,34 @@ class PricingService {
 
   getFloor(kind) {
     return FLOORS[kind] || FLOORS[KIND_VIDEO];
+  }
+
+  /**
+   * Admin-managed platform cost (`kieCost`, in credits) for `model`, read
+   * from `modelPricing/{sanitizedModelId}` (`/` in the model id is stored as
+   * `-`, matching the admin panel and the Flutter app).
+   *
+   * Returns null when the document is missing, `kieCost` is not a usable
+   * non-negative number, or the read fails — callers then fall back to the
+   * kind floor. Never throws.
+   */
+  async getModelKieCost(model) {
+    if (typeof model !== 'string' || !model) return null;
+    const docId = model.replace(/\//g, '-');
+    try {
+      const snap = await db.collection('modelPricing').doc(docId).get();
+      if (!snap.exists) return null;
+      const raw = (snap.data() || {}).kieCost;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') {
+        return null;
+      }
+      const kieCost = Number(raw);
+      if (!Number.isFinite(kieCost) || kieCost < 0) return null;
+      return kieCost;
+    } catch (e) {
+      console.error(`pricing: failed to read modelPricing/${docId}:`, e.message);
+      return null;
+    }
   }
 
   getFallbackCredits(kind) {

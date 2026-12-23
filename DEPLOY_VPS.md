@@ -89,9 +89,9 @@ or change `defaultValue` in `lib/core/services/backend_api_service.dart`.
 | Var | Default | Meaning |
 |---|---|---|
 | `MAX_UPLOAD_MB` | 200 | Upload size cap |
-| `IMAGE_FLOOR_CREDITS` | 40 | Min balance to start an image generation |
-| `VIDEO_FLOOR_CREDITS` | 80 | Min balance to start a video generation |
-| `MUSIC_FLOOR_CREDITS` | 10 | Min balance to start music generation |
+| `IMAGE_FLOOR_CREDITS` | 40 | Fallback min balance to start an image generation when the model has no `modelPricing` entry |
+| `VIDEO_FLOOR_CREDITS` | 80 | Fallback min balance to start a video generation when the model has no `modelPricing` entry |
+| `MUSIC_FLOOR_CREDITS` | 10 | Fallback min balance to start music generation when the model has no `modelPricing` entry |
 | `IMAGE_FALLBACK_CREDITS` | 5 | Flat charge when KIE reports no creditsConsumed (image) |
 | `VIDEO_FALLBACK_CREDITS` | 25 | Flat charge when KIE reports no creditsConsumed (video) |
 | `MUSIC_FALLBACK_CREDITS` | 8 | Flat charge when KIE reports no creditsConsumed (music) |

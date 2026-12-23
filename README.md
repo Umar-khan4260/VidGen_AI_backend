@@ -239,9 +239,9 @@ Or change `defaultValue` in `lib/core/services/backend_api_service.dart`.
 |---|---|---|
 | `PORT` | `8080` | Port the Express server listens on |
 | `MAX_UPLOAD_MB` | `200` | Max file upload size |
-| `IMAGE_FLOOR_CREDITS` | `40` | Min credits required to start an image job |
-| `VIDEO_FLOOR_CREDITS` | `80` | Min credits required to start a video job |
-| `MUSIC_FLOOR_CREDITS` | `10` | Min credits required to start a music job |
+| `IMAGE_FLOOR_CREDITS` | `40` | Fallback min credits to start an image job when the model has no `modelPricing` entry |
+| `VIDEO_FLOOR_CREDITS` | `80` | Fallback min credits to start a video job when the model has no `modelPricing` entry |
+| `MUSIC_FLOOR_CREDITS` | `10` | Fallback min credits to start a music job when the model has no `modelPricing` entry |
 | `IMAGE_FALLBACK_CREDITS` | `5` | Flat charge when KIE reports no consumption (image) |
 | `VIDEO_FALLBACK_CREDITS` | `25` | Flat charge when KIE reports no consumption (video) |
 | `MUSIC_FALLBACK_CREDITS` | `8` | Flat charge when KIE reports no consumption (music) |
